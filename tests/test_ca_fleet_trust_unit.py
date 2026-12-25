@@ -56,6 +56,22 @@ class TestCaFleetTrustUnit(unittest.IsolatedAsyncioTestCase):
         self.assertIn('-fingerprint -sha256', script)
         self.assertIn('OVERALL FLEET STATUS', script)
 
+    def test_cli_probe_script_custom_base_port(self):
+        from config import settings
+
+        script = fleet_trust.generate_cli_probe_script('https://ca.example.com', probe_base_port=8443)
+        self.assertIn('BASE_P=8443', script)
+        self.assertNotIn('BASE_P=9443', script)
+
+        with (
+            mock.patch.object(settings.ca, 'trust_probe_base_port', 8443),
+            mock.patch('ca.distribution.find_endpoint_by_host_or_name', new=mock.AsyncMock(return_value=None)),
+        ):
+            res = self.client.get('/ca-trust/probe.sh')
+            self.assertEqual(res.status_code, 200)
+            self.assertIn('BASE_P=8443', res.text)
+            self.assertNotIn('BASE_P=9443', res.text)
+
     def test_powershell_probe_script_generation(self):
         script = fleet_trust.generate_powershell_probe_script('https://ca.example.com', endpoint_name='WinServer01', endpoint_id='ep-win-1')
         self.assertIn('$ServerUrl = "https://ca.example.com"', script)
@@ -235,6 +251,30 @@ class TestCaFleetTrustUnit(unittest.IsolatedAsyncioTestCase):
             self.assertIn('Root CA Trust Verification', res.text)
             self.assertIn('Corp Root CA 2026', res.text)
             self.assertIn('1A2B3C4D', res.text)
+            self.assertNotIn('9443–9450', res.text)
+
+    def test_public_verify_portal_custom_base_port(self):
+        from config import settings
+
+        mock_cas = [
+            {
+                'serial_number': '1A2B3C4D',
+                'cn': 'Corp Root CA 2026',
+                'org': 'Acme Corp',
+                'fingerprint_sha256': 'AA:BB:CC:DD',
+                'active': True,
+                'not_valid_before': datetime.now(timezone.utc).isoformat(),
+                'not_valid_after': datetime.now(timezone.utc).isoformat(),
+            }
+        ]
+        with (
+            mock.patch.object(settings.ca, 'trust_probe_base_port', 8443),
+            mock.patch('ca.fleet_trust.get_expected_cas', new=mock.AsyncMock(return_value=mock_cas)),
+        ):
+            res = self.client.get('/ca-trust/verify')
+            self.assertEqual(res.status_code, 200)
+            self.assertIn('"port": 8443', res.text)
+            self.assertNotIn('9443–9450', res.text)
 
     def test_telemetry_reporting_endpoint(self):
         payload = {

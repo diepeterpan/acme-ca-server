@@ -2480,6 +2480,7 @@ async def ca_trust_probe_script(request: Request, endpoint_id: str | None = None
         str(settings.external_url),
         endpoint_name=endpoint_name,
         endpoint_id=endpoint_id,
+        probe_base_port=settings.ca.trust_probe_base_port,
     )
     return Response(content=script, media_type='text/plain; charset=utf-8')
 

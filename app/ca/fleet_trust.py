@@ -426,11 +426,13 @@ def generate_cli_probe_script(
     external_url: str,
     endpoint_name: str | None = None,
     endpoint_id: str | None = None,
+    probe_base_port: int | None = None,
 ) -> str:
     """Generate dynamic, POSIX-compatible shell script for curl/wget execution."""
     clean_url = external_url.rstrip('/')
     clean_ep_name = (endpoint_name or '').replace('"', '').strip()
     clean_ep_id = (endpoint_id or '').replace('"', '').strip()
+    resolved_base_port = probe_base_port if probe_base_port is not None else settings.ca.trust_probe_base_port
 
     return f"""#!/usr/bin/env sh
 # ==============================================================================
@@ -781,7 +783,7 @@ else
     SERIALS=$(grep -o '"serial_number": *"[^"]*"' "$CAS_JSON" | cut -d'"' -f4)
     P_IDX=0
     for s in $SERIALS; do
-        BASE_P=9443
+        BASE_P={resolved_base_port}
         P_PORT=$((BASE_P + P_IDX))
         P_IDX=$((P_IDX + 1))
         check_ca_trust "" "$s" "ACME CA" "true" "$P_PORT"

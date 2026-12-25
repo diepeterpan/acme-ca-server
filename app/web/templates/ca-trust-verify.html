@@ -787,7 +787,15 @@
         } else {
             feedbackBox.className = 'info-box warning';
             if (successfulHandshakes === 0 && attemptedProbes > 0) {
-                feedbackText.innerHTML = '<strong>Action Required:</strong> One or more Root CAs are not trusted. <em>Note: If your network restricts custom TCP ports (9443–9450), verify firewall rules or run the CLI probe script.</em>';
+                const activePorts = probeEndpoints.map(ep => Number(ep.port)).filter(p => Number.isFinite(p) && p > 0);
+                const portRangeLabel = activePorts.length > 0
+                    ? (() => {
+                        const minP = Math.min(...activePorts);
+                        const maxP = Math.max(...activePorts);
+                        return minP === maxP ? `${minP}` : `${minP}–${maxP}`;
+                    })()
+                    : '{{ probe_base_port | default(9443) }}';
+                feedbackText.innerHTML = `<strong>Action Required:</strong> One or more Root CAs are not trusted. <em>Note: If your network restricts custom TCP ports (${portRangeLabel}), verify firewall rules or run the CLI probe script.</em>`;
             } else {
                 feedbackText.innerHTML = '<strong>Action Required:</strong> The Root CA certificate is not yet trusted by this device. Follow the installation steps below.';
             }
